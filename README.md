@@ -2,9 +2,11 @@
 
 **One good turn deserves another.** Good Turn is a second-hand shop where AI agents do the searching and people make the decision.
 
-> **Not ready for real payments.** The current website can record an order without confirming the payment. Use Stripe test keys only.
+> **Status: planning.** The Rust service has not been started, so there is nothing to run yet.
 
 ## How it will work
+
+People can search and buy on the site themselves, or shop through their own AI agent:
 
 1. A shopper tells their own AI agent what they want.
 2. The agent searches Good Turn through the Model Context Protocol (MCP) and compares what it finds.
@@ -12,11 +14,8 @@
 4. The agent selects that item and gets back a link to its payment page.
 5. The shopper checks the facts on that page and pays. The agent cannot pay.
 
-## What is here
+Both ways use the same item facts and the same payment page.
 
-| Folder | What it is | Status |
-| --- | --- | --- |
-| [django](django) | The current website, with the Good Turn brand and content | Runs locally, not for real sales |
-| `rust` | The new service: agent tools, shop pages and checkout | Not started |
+## How it will be built
 
-The Django site is the reference for pages and wording until the Rust service replaces it.
+One Rust service will serve the agent tools, the shop pages and the checkout, with PostgreSQL for data and Stripe for payments.
