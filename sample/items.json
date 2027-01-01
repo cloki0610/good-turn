@@ -1,0 +1,208 @@
+[
+  {
+    "sku": "rs2850487",
+    "title": "Knitted vest, size L",
+    "description": "Bought two years ago and never worn. Size L.",
+    "price_minor": 7000,
+    "category": "clothes-accessories",
+    "condition": "new",
+    "size": "L",
+    "measurements": null,
+    "faults": [],
+    "unknowns": [],
+    "photo": "rs2850487.jpg"
+  },
+  {
+    "sku": "rs0965981",
+    "title": "Glass pendant necklace",
+    "description": "An old necklace that turned up during a house move. We don't know its age or where it came from.",
+    "price_minor": 850,
+    "category": "clothes-accessories",
+    "condition": null,
+    "size": null,
+    "measurements": null,
+    "faults": [],
+    "unknowns": [
+      "Its age",
+      "Where it came from"
+    ],
+    "photo": "rs0965981.jpg"
+  },
+  {
+    "sku": "rs3921864",
+    "title": "Wireless earphones",
+    "description": "These don't work with the owner's new phone, so check they suit yours before you buy.",
+    "price_minor": 1500,
+    "category": "tech-gadgets",
+    "condition": null,
+    "size": null,
+    "measurements": null,
+    "faults": [
+      "Doesn't work with the owner's new phone"
+    ],
+    "unknowns": [],
+    "photo": "rs3921864.jpg"
+  },
+  {
+    "sku": "rs4406805",
+    "title": "Cotton swabs, pack of 20",
+    "description": "Left over from a school activity. One pack of 20.",
+    "price_minor": 100,
+    "category": "bath-beauty",
+    "condition": null,
+    "size": null,
+    "measurements": null,
+    "faults": [],
+    "unknowns": [],
+    "photo": "rs4406805.jpg"
+  },
+  {
+    "sku": "rs1866149",
+    "title": "Two-seat sofa",
+    "description": "Seats two and measures 230 x 110 x 150 cm. Bought from a local shop two years ago. Check it will fit through your door.",
+    "price_minor": 5500,
+    "category": "home-decoration",
+    "condition": null,
+    "size": null,
+    "measurements": "230 x 110 x 150 cm",
+    "faults": [],
+    "unknowns": [],
+    "photo": "rs1866149.jpg"
+  },
+  {
+    "sku": "rs7578805",
+    "title": "Keyboard and mouse set",
+    "description": "A USB keyboard and mouse for a desktop computer.",
+    "price_minor": 1400,
+    "category": "tech-gadgets",
+    "condition": null,
+    "size": null,
+    "measurements": null,
+    "faults": [],
+    "unknowns": [],
+    "photo": "rs7578805.jpg"
+  },
+  {
+    "sku": "rs8709600",
+    "title": "Ritual skincare gift set",
+    "description": "Cleansing oil and face serum. An unwanted gift, never used.",
+    "price_minor": 3500,
+    "category": "bath-beauty",
+    "condition": "new",
+    "size": null,
+    "measurements": null,
+    "faults": [],
+    "unknowns": [],
+    "photo": "rs8709600.jpg"
+  },
+  {
+    "sku": "rs1478442",
+    "title": "Black Nike trainers, UK 6",
+    "description": "Bought new five months ago. UK size 6.",
+    "price_minor": 6000,
+    "category": "clothes-accessories",
+    "condition": null,
+    "size": "UK 6",
+    "measurements": null,
+    "faults": [],
+    "unknowns": [],
+    "photo": "rs1478442.jpg"
+  },
+  {
+    "sku": "rs7881483",
+    "title": "White wooden chair",
+    "description": "A classic wooden chair, 80 x 90 x 60 cm.",
+    "price_minor": 3000,
+    "category": "home-decoration",
+    "condition": null,
+    "size": null,
+    "measurements": "80 x 90 x 60 cm",
+    "faults": [],
+    "unknowns": [],
+    "photo": "rs7881483.jpg"
+  },
+  {
+    "sku": "rs0292999",
+    "title": "Black leather shoes, UK 6",
+    "description": "Lace-up dress shoes, bought on Amazon. UK size 6.",
+    "price_minor": 4500,
+    "category": "clothes-accessories",
+    "condition": null,
+    "size": "UK 6",
+    "measurements": null,
+    "faults": [],
+    "unknowns": [],
+    "photo": "rs0292999.jpg"
+  },
+  {
+    "sku": "rs1364562",
+    "title": "Owl soft toy",
+    "description": "A small owl that somebody loved as a child.",
+    "price_minor": 1200,
+    "category": "home-decoration",
+    "condition": null,
+    "size": null,
+    "measurements": null,
+    "faults": [],
+    "unknowns": [],
+    "photo": "rs1364562.jpg"
+  },
+  {
+    "sku": "rs0637076",
+    "title": "Blue Nike trainers, UK 6",
+    "description": "First bought from a shop on Instagram. UK size 6.",
+    "price_minor": 6000,
+    "category": "clothes-accessories",
+    "condition": null,
+    "size": "UK 6",
+    "measurements": null,
+    "faults": [],
+    "unknowns": [],
+    "photo": "rs0637076.jpg"
+  },
+  {
+    "sku": "rs5962944",
+    "title": "Cassette tape",
+    "description": "An old Backstreet Boys tape. We haven't played it, so we can't say how it sounds.",
+    "price_minor": 100,
+    "category": "tech-gadgets",
+    "condition": null,
+    "size": null,
+    "measurements": null,
+    "faults": [],
+    "unknowns": [
+      "How it sounds, because we haven't played it"
+    ],
+    "photo": "rs5962944.jpg"
+  },
+  {
+    "sku": "rs1598508",
+    "title": "Pale yellow shoes, UK 6",
+    "description": "UK size 6. The owner couldn't tell us the brand.",
+    "price_minor": 5000,
+    "category": "clothes-accessories",
+    "condition": null,
+    "size": "UK 6",
+    "measurements": null,
+    "faults": [],
+    "unknowns": [
+      "The brand"
+    ],
+    "photo": "rs1598508.jpg"
+  },
+  {
+    "sku": "rs6623763",
+    "title": "Red and grey keyboard",
+    "description": "A keyboard with Japanese-style keys. It only works over USB 3.0.",
+    "price_minor": 1000,
+    "category": "tech-gadgets",
+    "condition": null,
+    "size": null,
+    "measurements": null,
+    "faults": [
+      "Only works over USB 3.0"
+    ],
+    "unknowns": [],
+    "photo": "rs6623763.jpg"
+  }
+]
