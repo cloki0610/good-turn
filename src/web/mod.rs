@@ -1,4 +1,4 @@
-//! The JSON API, and the photos it links to.
+//! Everything served over HTTP: the JSON API, the agent tools and the photos.
 
 mod api;
 mod limit;
@@ -18,7 +18,7 @@ use tower_http::{
     trace::TraceLayer,
 };
 
-use crate::config::Config;
+use crate::{config::Config, mcp};
 
 struct App {
     pool: PgPool,
@@ -41,11 +41,13 @@ pub fn app(pool: PgPool, config: Config) -> Router {
         .allow_methods([Method::GET])
         .allow_headers([header::CONTENT_TYPE])
         .expose_headers([header::RETRY_AFTER]);
+    let tools = mcp::service(pool.clone(), &config);
     let state = Arc::new(App { pool, config });
 
     Router::new()
         .route("/api/items", get(api::search))
         .route("/api/items/{id}", get(api::item))
+        .route_service("/mcp", tools)
         .method_not_allowed_fallback(api::wrong_method)
         .fallback(api::not_found)
         .layer(middleware::from_fn_with_state(limiter, limit::enforce))

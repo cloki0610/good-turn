@@ -2,7 +2,7 @@
 
 **One good turn deserves another.** Good Turn is a search service for second-hand things. It finds items across stores, so that people and their AI agents can compare them. Each store sells its own items and takes its own payments.
 
-> **Status: the search API is built.** This repository holds only the API. A React front end and tools for AI agents can be added on top of it later.
+> **Status: search is built**, as a JSON API and as tools for AI agents. The service that sellers run comes next, then a React front end.
 
 The service is written in Rust with PostgreSQL.
 
@@ -21,10 +21,10 @@ cargo run            # http://127.0.0.1:3000/api/items
 | --- | --- | --- |
 | `DATABASE_URL` | none, required | The PostgreSQL database |
 | `LISTEN` | `127.0.0.1:3000` | Address and port to listen on |
-| `PUBLIC_URL` | `http://localhost:3000` | Start of the photo links in the API |
+| `PUBLIC_URL` | `http://localhost:3000` | Where the service is reached. Photo links start with it, and agents can connect only through this host or from the same computer |
 | `ALLOWED_ORIGINS` | empty | Websites that may call the API from a browser, separated by commas |
 | `PHOTOS_DIR` | `sample/photos` | Folder with the photos |
-| `RATE_LIMIT_PER_MINUTE` | `120` | API requests allowed per IP address |
+| `RATE_LIMIT_PER_MINUTE` | `120` | API and agent requests allowed per IP address |
 | `TRUSTED_PROXIES` | empty | IP addresses of your own proxies. Set this behind a proxy, or all visitors share one limit |
 
 `cargo test` needs `DATABASE_URL` to point at a server where it may create databases. Each test makes its own.
@@ -57,7 +57,23 @@ cargo run            # http://127.0.0.1:3000/api/items
 
 An error is JSON too: `{"error": {"code": "...", "message": "..."}}`. A search with bad values gets status 400 and a `problems` list that names each field.
 
-The search is in `src/catalog` and knows nothing about HTTP, so other ways in can use it too. `src/web` is the API.
+The search is in `src/catalog` and knows nothing about HTTP, so other ways in can use it too. `src/web` is the API, and `src/mcp.rs` is the agent tools.
+
+## Use it from an AI agent
+
+Agents connect to `/mcp` with the Model Context Protocol, over HTTP and without signing in. For example, in Claude Code:
+
+```sh
+claude mcp add --transport http good-turn http://localhost:3000/mcp
+```
+
+| Tool | What it does |
+| --- | --- |
+| `search_catalog` | Searches with the same filters as the API |
+| `lookup_catalog` | Reads up to 20 items by id, to compare them or check that they are still for sale |
+| `get_product` | Reads one item in full |
+
+Every tool only reads. None can reserve, order or pay. Agents get the same answers as the API, with 10 items on a page instead of 24. The older versions of the protocol work too, and no session is kept.
 
 ## Use it from a React app
 

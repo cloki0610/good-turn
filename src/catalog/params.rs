@@ -100,20 +100,27 @@ impl SearchParams {
     /// An unknown name is a problem too: whoever writes `colour=red` should
     /// hear that it had no effect.
     pub fn parse(query: &str) -> (Self, Vec<Problem>) {
+        Self::from_pairs(form_urlencoded::parse(query.as_bytes()))
+    }
+
+    /// The same, for names and values that arrive some other way.
+    pub fn from_pairs(
+        pairs: impl IntoIterator<Item = (impl AsRef<str>, impl AsRef<str>)>,
+    ) -> (Self, Vec<Problem>) {
         let mut params = Self::default();
         let mut problems = Vec::new();
 
-        for (name, value) in form_urlencoded::parse(query.as_bytes()) {
-            let value = value.trim();
+        for (name, value) in pairs {
+            let (name, value) = (name.as_ref(), value.as_ref().trim());
             // A form sends its empty fields too.
             if value.is_empty() {
                 continue;
             }
             if value.chars().any(char::is_control) {
-                problems.push(Problem::new(&name, "Remove the control characters."));
+                problems.push(Problem::new(name, "Remove the control characters."));
                 continue;
             }
-            match &*name {
+            match name {
                 "q" if value.chars().count() > QUERY_MAX_CHARS => {
                     problems.push(Problem::new(
                         "q",

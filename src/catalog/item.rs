@@ -90,20 +90,37 @@ impl Item {
     }
 }
 
+/// How many items [`get_many`] reads at once.
+pub const LOOKUP_MAX: usize = 20;
+
 /// Reads one item. Held and sold items are still readable, so an old link
 /// explains itself. Drafts and items in stores that are not live are not.
 pub async fn get(pool: &PgPool, public_id: &str) -> Result<Option<Item>, sqlx::Error> {
-    if public_id.len() != 12 || !public_id.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return Ok(None);
+    Ok(get_many(pool, &[public_id.to_owned()]).await?.pop())
+}
+
+/// Reads up to [`LOOKUP_MAX`] items, in the order asked. Ids that lead nowhere are left out.
+pub async fn get_many(pool: &PgPool, public_ids: &[String]) -> Result<Vec<Item>, sqlx::Error> {
+    let ids: Vec<&str> = public_ids
+        .iter()
+        .take(LOOKUP_MAX)
+        .map(String::as_str)
+        .filter(|id| id.len() == 12 && id.bytes().all(|b| b.is_ascii_hexdigit()))
+        .collect();
+    if ids.is_empty() {
+        return Ok(Vec::new());
     }
     let mut query = sqlx::QueryBuilder::new("SELECT ");
     query
         .push(COLUMNS)
         .push(TABLES)
-        .push(" WHERE s.status = 'live' AND i.status <> 'draft' AND i.public_id = ")
-        .push_bind(public_id);
-    let item: Option<Item> = query.build_query_as().fetch_optional(pool).await?;
-    Ok(item.map(Item::cleaned))
+        .push(" WHERE s.status = 'live' AND i.status <> 'draft' AND i.public_id = ANY(")
+        .push_bind(&ids)
+        .push(") ORDER BY array_position(")
+        .push_bind(&ids)
+        .push("::text[], i.public_id)");
+    let items: Vec<Item> = query.build_query_as().fetch_all(pool).await?;
+    Ok(items.into_iter().map(Item::cleaned).collect())
 }
 
 /// Removes control characters and the invisible ones that can hide or reorder text.

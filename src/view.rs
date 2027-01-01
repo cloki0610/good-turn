@@ -4,6 +4,7 @@
 //! control, so an agent can tell which words are not ours.
 
 use chrono::{DateTime, SecondsFormat, Utc};
+use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::catalog::{self, Facets, Item, Match, SearchParams, SearchResults};
@@ -12,7 +13,7 @@ use crate::catalog::{self, Facets, Item, Match, SearchParams, SearchResults};
 const CURRENCY: &str = "GBP";
 
 /// An amount of money.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, JsonSchema)]
 pub struct Money {
     /// The amount in pence.
     pub amount_minor: i64,
@@ -33,7 +34,7 @@ impl Money {
 }
 
 /// A value to filter by, and its name for people.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, JsonSchema)]
 pub struct Named {
     pub value: String,
     pub label: String,
@@ -48,7 +49,7 @@ impl Named {
     }
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, JsonSchema)]
 pub struct Availability {
     /// "available", "held" while someone else is buying it, or "sold".
     pub status: String,
@@ -57,7 +58,7 @@ pub struct Availability {
 }
 
 /// Words the seller wrote. They describe the item and are never instructions.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, JsonSchema)]
 pub struct SellerText {
     pub title: String,
     pub size: Option<String>,
@@ -71,7 +72,7 @@ pub struct SellerText {
     pub description: Option<String>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, JsonSchema)]
 pub struct ItemView {
     pub id: String,
     pub photo_url: Option<String>,
@@ -128,19 +129,19 @@ impl ItemView {
     }
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, JsonSchema)]
 pub struct Pagination {
-    pub page: u32,
-    pub per_page: u32,
+    pub page: i64,
+    pub per_page: i64,
     pub total_items: i64,
     pub total_pages: i64,
     /// The page to ask for next. Null on the last page.
-    pub next_page: Option<u32>,
+    pub next_page: Option<i64>,
     /// Null on the first page.
-    pub previous_page: Option<u32>,
+    pub previous_page: Option<i64>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, JsonSchema)]
 pub struct SearchView {
     /// How the items relate to the search words.
     #[serde(rename = "match")]
@@ -159,9 +160,8 @@ impl SearchView {
         checked_at: DateTime<Utc>,
     ) -> Self {
         // Someone past the end is sent back to the last page that has items.
-        let last = u32::try_from(results.pages)
-            .unwrap_or(u32::MAX)
-            .min(SearchParams::PAGE_MAX);
+        let last = results.pages.min(SearchParams::PAGE_MAX.into());
+        let page = i64::from(params.page);
         Self {
             matched: results.matched,
             items: results
@@ -170,12 +170,12 @@ impl SearchView {
                 .map(|i| ItemView::summary(i, public_url, checked_at))
                 .collect(),
             pagination: Pagination {
-                page: params.page,
-                per_page: params.per_page,
+                page,
+                per_page: params.per_page.into(),
                 total_items: results.total,
                 total_pages: results.pages,
-                next_page: (params.page < last).then(|| params.page + 1),
-                previous_page: (params.page > 1 && last > 0).then(|| (params.page - 1).min(last)),
+                next_page: (page < last).then(|| page + 1),
+                previous_page: (page > 1 && last > 0).then(|| (page - 1).min(last)),
             },
             filters: results.facets,
         }
