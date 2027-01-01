@@ -5,7 +5,6 @@ use super::Condition;
 
 pub const PER_PAGE_DEFAULT: u32 = 24;
 const PER_PAGE_MAX: u32 = 50;
-const PAGE_MAX: u32 = 200;
 const QUERY_MAX_CHARS: usize = 200;
 const VALUES_MAX: usize = 20;
 const VALUE_MAX_CHARS: usize = 60;
@@ -15,7 +14,8 @@ const PRICE_MAX_MINOR: i64 = 100_000_000;
 /// The condition filter value for items nobody has graded yet.
 pub const NOT_GRADED: &str = "not-graded";
 
-const KNOWN: &str = "q, category, condition, size, store, min_price, max_price, sort, page, per_page";
+const KNOWN: &str =
+    "q, category, condition, size, store, min_price, max_price, max_total, sort, page, per_page";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Sort {
@@ -67,6 +67,8 @@ pub struct SearchParams {
     pub stores: Vec<String>,
     pub min_price: Option<i64>,
     pub max_price: Option<i64>,
+    /// The most that price and postage may cost together. Items with no postage set are left out.
+    pub max_total: Option<i64>,
     pub sort: Sort,
     pub page: u32,
     pub per_page: u32,
@@ -82,6 +84,7 @@ impl Default for SearchParams {
             stores: Vec::new(),
             min_price: None,
             max_price: None,
+            max_total: None,
             sort: Sort::default(),
             page: 1,
             per_page: PER_PAGE_DEFAULT,
@@ -90,6 +93,8 @@ impl Default for SearchParams {
 }
 
 impl SearchParams {
+    pub const PAGE_MAX: u32 = 200;
+
     /// Reads a URL query string and lists everything wrong with it.
     ///
     /// An unknown name is a problem too: whoever writes `colour=red` should
@@ -131,6 +136,7 @@ impl SearchParams {
                 }
                 "min_price" => read(&mut params.min_price, "min_price", price(value), &mut problems),
                 "max_price" => read(&mut params.max_price, "max_price", price(value), &mut problems),
+                "max_total" => read(&mut params.max_total, "max_total", price(value), &mut problems),
                 "sort" => match Sort::ALL.into_iter().find(|s| s.code() == value) {
                     Some(sort) => params.sort = sort,
                     None => {
@@ -138,7 +144,7 @@ impl SearchParams {
                         problems.push(Problem::new("sort", format!("Use one of: {codes}.")));
                     }
                 },
-                "page" => match whole_number(value, PAGE_MAX) {
+                "page" => match whole_number(value, Self::PAGE_MAX) {
                     Ok(page) => params.page = page,
                     Err(message) => problems.push(Problem::new("page", message)),
                 },
@@ -231,10 +237,11 @@ mod tests {
     #[test]
     fn a_full_search_is_read() {
         let query = "q=nike+trainers&category=clothes-accessories&condition=new&condition=not-graded\
-                     &size=UK+6&store=good-turn&min_price=5.00&max_price=60.50&sort=price_asc&page=2&per_page=10";
+                     &size=UK+6&store=good-turn&min_price=5.00&max_price=60.50&max_total=70&sort=price_asc&page=2&per_page=10";
         let (params, problems) = SearchParams::parse(query);
         assert_eq!(problems, []);
         assert_eq!((params.min_price, params.max_price), (Some(500), Some(6050)));
+        assert_eq!(params.max_total, Some(7000));
         assert_eq!(params.text.as_deref(), Some("nike trainers"));
         assert_eq!(params.conditions, ["new", "not-graded"]);
         assert_eq!(

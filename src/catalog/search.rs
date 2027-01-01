@@ -452,4 +452,11 @@ fn push_price(query: &mut Query, params: &SearchParams) {
     query.push_bind(params.min_price.unwrap_or(0));
     query.push(" AND ");
     query.push_bind(params.max_price.unwrap_or(i64::MAX));
+    if let Some(total) = params.max_total {
+        // With no postage set the total is unknown, so the item is left out.
+        query
+            .push(" AND coalesce(i.price_minor + i.postage_minor <= ")
+            .push_bind(total)
+            .push(", false)");
+    }
 }

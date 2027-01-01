@@ -17,6 +17,7 @@ struct SampleItem {
     title: String,
     description: String,
     price_minor: i64,
+    postage_minor: Option<i64>,
     category: String,
     condition: Option<String>,
     size: Option<String>,
@@ -52,15 +53,16 @@ pub async fn sample_stock(pool: &PgPool) -> Result<usize, sqlx::Error> {
     for (position, item) in items.iter().enumerate() {
         sqlx::query(
             "INSERT INTO items (store_slug, sku, category, status, title, description, price_minor,
-                                condition, size, measurements, faults, unknowns, photo, created_at)
-             VALUES ('good-turn', $1, $2, 'available', $3, $4, $5, $6, $7, $8, $9, $10, $11,
-                     now() + $12 * interval '1 millisecond')
+                                condition, size, measurements, faults, unknowns, photo, postage_minor, created_at)
+             VALUES ('good-turn', $1, $2, 'available', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
+                     now() + $13 * interval '1 millisecond')
              ON CONFLICT (store_slug, sku) DO UPDATE SET
                  category = excluded.category, title = excluded.title,
                  description = excluded.description, price_minor = excluded.price_minor,
                  condition = excluded.condition, size = excluded.size,
                  measurements = excluded.measurements, faults = excluded.faults,
-                 unknowns = excluded.unknowns, photo = excluded.photo",
+                 unknowns = excluded.unknowns, photo = excluded.photo,
+                 postage_minor = excluded.postage_minor",
         )
         .bind(&item.sku)
         .bind(&item.category)
@@ -73,6 +75,7 @@ pub async fn sample_stock(pool: &PgPool) -> Result<usize, sqlx::Error> {
         .bind(&item.faults)
         .bind(&item.unknowns)
         .bind(&item.photo)
+        .bind(item.postage_minor)
         .bind(position as i32)
         .execute(&mut *tx)
         .await?;

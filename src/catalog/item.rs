@@ -51,7 +51,8 @@ pub struct Item {
     pub title: String,
     pub description: String,
     pub price_minor: i64,
-    pub currency: String,
+    /// `None` means the store has not set it. It never means free.
+    pub postage_minor: Option<i64>,
     condition: Option<String>,
     pub size: Option<String>,
     pub measurements: Option<String>,
@@ -62,7 +63,7 @@ pub struct Item {
 
 pub(super) const COLUMNS: &str = "i.public_id, i.store_slug, s.name AS store_name, \
     i.category AS category_slug, c.name AS category_name, i.status, i.title, i.description, \
-    i.price_minor, i.currency, i.condition, i.size, i.measurements, i.faults, i.unknowns, i.photo";
+    i.price_minor, i.postage_minor, i.condition, i.size, i.measurements, i.faults, i.unknowns, i.photo";
 
 pub(super) const TABLES: &str = " FROM items i \
     JOIN stores s ON s.slug = i.store_slug \

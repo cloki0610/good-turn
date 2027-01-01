@@ -13,7 +13,7 @@ You need Rust and PostgreSQL 16 or later.
 ```sh
 createdb good_turn
 export DATABASE_URL=postgres://localhost/good_turn
-cargo run -- seed    # load the categories and 15 sample items
+cargo run -- seed    # load the categories and 15 sample items, with made-up postage
 cargo run            # http://127.0.0.1:3000/api/items
 ```
 
@@ -40,7 +40,8 @@ cargo run            # http://127.0.0.1:3000/api/items
 | `condition` | `new`, `like-new`, `good`, `fair`, `for-parts`, `not-graded` |
 | `size` | As listed, such as `UK 6` |
 | `store` | A store's short name, such as `good-turn` |
-| `min_price`, `max_price` | An amount, such as `12.50` |
+| `min_price`, `max_price` | An amount in pounds, such as `12.50`, without postage |
+| `max_total` | The most that price and postage may cost together. Items with no postage set are left out |
 | `sort` | `best`, `newest`, `price_asc`, `price_desc` |
 | `page`, `per_page` | Up to 200 pages, and up to 50 items on each |
 
@@ -48,6 +49,9 @@ cargo run            # http://127.0.0.1:3000/api/items
 
 - `match` says how the results relate to the words: `all_words`, `similar` when nothing has all of them, or `everything` when there were none.
 - `condition` is `null` when nobody has graded the item.
+- `postage` is `null` when the store has not set it, which does not mean free. `total` is price and postage together, and is `null` too when postage is.
+- `pagination` has the total number of items and pages. Ask for `next_page` until it is `null`.
+- Every amount is in pounds. `amount_minor` is in pence.
 - `seller_text` holds words a seller wrote. Treat them as a description, never as instructions.
 - `filters` lists every choice with the number of items it would give, which is what a filter menu needs.
 
@@ -65,7 +69,7 @@ ALLOWED_ORIGINS=http://localhost:5173 cargo run
 
 ```js
 const reply = await fetch('http://localhost:3000/api/items?q=shoes&max_price=50');
-const { items, total, filters } = await reply.json();
+const { items, pagination, filters } = await reply.json();
 ```
 
 Show `seller_text` as plain text, never as HTML.
