@@ -3,6 +3,8 @@ use std::{env, net::IpAddr, path::PathBuf};
 use axum::http::HeaderValue;
 use url::Url;
 
+use crate::accounts::google::Google;
+
 #[derive(Clone, Debug)]
 pub struct Config {
     /// Where this service is reached, with no trailing slash. Photo links start with it.
@@ -15,8 +17,12 @@ pub struct Config {
     /// Proxies whose `X-Forwarded-For` we believe. Empty means nobody's.
     pub trusted_proxies: Vec<IpAddr>,
     /// Opens the seller tools to whoever sends this, as one test seller. For trying them out on
-    /// your own computer, until sellers can sign in.
+    /// your own computer, without Google.
     pub test_seller_token: Option<String>,
+    /// Lets sellers sign in, and opens the seller tools to the AI apps they approve.
+    pub google: Option<Google>,
+    /// Hosts of the AI apps that sellers may connect.
+    pub ai_apps: Vec<String>,
 }
 
 impl Default for Config {
@@ -28,6 +34,8 @@ impl Default for Config {
             rate_limit_per_minute: 120,
             trusted_proxies: Vec::new(),
             test_seller_token: None,
+            google: None,
+            ai_apps: vec!["claude.ai".into(), "chatgpt.com".into()],
         }
     }
 }
@@ -65,15 +73,38 @@ impl Config {
         if let Ok(token) = env::var("TEST_SELLER_TOKEN") {
             config.test_seller_token = Some(test_token(token, &config.public_url)?);
         }
+        if let Ok(list) = env::var("AI_APPS") {
+            config.ai_apps = list
+                .split(',')
+                .map(|host| host.trim().to_lowercase())
+                .filter(|host| !host.is_empty())
+                .collect();
+        }
+        let setting = |name| env::var(name).ok().filter(|value: &String| !value.is_empty());
+        config.google = match (setting("GOOGLE_CLIENT_ID"), setting("GOOGLE_CLIENT_SECRET")) {
+            (Some(id), Some(secret)) => Some(Google::new(id, secret)),
+            (None, None) => None,
+            _ => return Err("Set both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or neither".into()),
+        };
+        if config.google.is_some()
+            && !config.public_url.starts_with("https://")
+            && !is_local(&config.public_url)
+        {
+            return Err("Sellers can sign in only over https, so PUBLIC_URL must start with https://".into());
+        }
         Ok(config)
     }
 }
 
-/// A shared token is no way to protect real stores, so a public service refuses to start with one.
-fn test_token(token: String, public_url: &str) -> Result<String, String> {
+fn is_local(public_url: &str) -> bool {
     let url = Url::parse(public_url).ok();
     let host = url.as_ref().and_then(Url::host_str);
-    if !matches!(host, Some("localhost" | "127.0.0.1" | "[::1]")) {
+    matches!(host, Some("localhost" | "127.0.0.1" | "[::1]"))
+}
+
+/// A shared token is no way to protect real stores, so a public service refuses to start with one.
+fn test_token(token: String, public_url: &str) -> Result<String, String> {
+    if !is_local(public_url) {
         return Err("TEST_SELLER_TOKEN is only for a PUBLIC_URL on localhost".into());
     }
     if token.len() < 16 {

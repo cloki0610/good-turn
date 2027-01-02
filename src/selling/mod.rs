@@ -17,9 +17,9 @@ pub use rules::{Facts, Listing};
 pub const ON_SALE_MAX: i64 = 20;
 const DRAFTS_MAX: i64 = 100;
 
-/// A seller who has signed in. Only [`sign_in`] makes one.
+/// A seller who has signed in. Only [`sign_in`] and `accounts` make one.
 #[derive(Clone, Copy, Debug)]
-pub struct Seller(i64);
+pub struct Seller(pub(crate) i64);
 
 #[derive(Debug)]
 pub enum Refusal {
@@ -371,6 +371,31 @@ pub async fn set_store_status(pool: &PgPool, slug: &str, status: &str) -> Result
         .execute(pool)
         .await?;
     Ok(done.rows_affected() == 1)
+}
+
+/// For Good Turn's staff, when a seller confirmed a payment by mistake. The
+/// item becomes a draft, so the seller looks at it before it is on sale again.
+pub async fn undo_sale(pool: &PgPool, id: &str) -> Result<Listing, Refusal> {
+    let owner: Option<i64> = sqlx::query_scalar(
+        "SELECT s.seller_id FROM items i JOIN stores s ON s.slug = i.store_slug
+         WHERE i.public_id = $1 AND s.seller_id IS NOT NULL",
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
+    let Some(owner) = owner else {
+        return because("No seller has an item with that id.");
+    };
+    change_status(
+        pool,
+        Seller(owner),
+        id,
+        "staff_undo_sale",
+        "sold",
+        "draft",
+        |_| "This item is not marked as sold.",
+    )
+    .await
 }
 
 const NO_STORE: &str = "This seller has no store yet. Use update_store first.";

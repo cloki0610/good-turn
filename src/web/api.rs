@@ -77,7 +77,7 @@ pub async fn wrong_method() -> Response {
     error(
         StatusCode::METHOD_NOT_ALLOWED,
         "wrong_method",
-        "This address only answers GET.",
+        "This address does not answer that kind of request.",
     )
 }
 

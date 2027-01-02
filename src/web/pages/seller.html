@@ -1,0 +1,26 @@
+{% extends "layout.html" %}
+{% block title %}Your AI apps{% endblock %}
+{% block main %}
+<h1>Your AI apps</h1>
+{% if apps %}
+<p>These apps can manage your store.</p>
+<ul class="apps">
+{% for app in apps %}
+<li>
+<span><strong>{{ app.name }}</strong><br>Connected on {{ app.date }}</span>
+<form method="post" action="/seller/apps/{{ app.id }}/remove">
+<input type="hidden" name="form_key" value="{{ form_key }}">
+<button class="plain" aria-label="Remove access for {{ app.name }}, connected on {{ app.date }}">Remove access</button>
+</form>
+</li>
+{% endfor %}
+</ul>
+{% else %}
+<p>No app can manage your store yet. Connect one by adding this address to your AI app:</p>
+<p><code>{{ address }}</code></p>
+{% endif %}
+<form method="post" action="/seller/sign-out">
+<input type="hidden" name="form_key" value="{{ form_key }}">
+<button class="plain">Sign out</button>
+</form>
+{% endblock %}
