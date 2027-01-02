@@ -44,7 +44,14 @@ async fn main() -> Result<(), Box<dyn Error>> {
             }
             println!("{slug} is now {status}.");
         }
-        Some(other) => return Err(format!("Unknown command {other}. Use serve, seed or store.").into()),
+        Some("undo-sale") => {
+            let id = env::args().nth(2).ok_or("Use: undo-sale <item id>")?;
+            let listing = selling::undo_sale(&pool, &id).await?;
+            println!("{} is a draft again.", listing.title);
+        }
+        Some(other) => {
+            return Err(format!("Unknown command {other}. Use serve, seed, store or undo-sale.").into());
+        }
     }
     Ok(())
 }

@@ -2,7 +2,7 @@
 
 **One good turn deserves another.** Good Turn is a search service for second-hand things. It finds items across stores, so that people and their AI agents can compare them. Each store sells its own items and takes its own payments.
 
-> **Status: search is built**, as a JSON API and as tools for AI agents. Sellers will run their stores from their own AI app. Those tools are built but closed to the public until sellers can sign in. Then comes a React front end.
+> **Status: search is built**, as a JSON API and as tools for AI agents. Sellers will run their stores from their own AI app. They can sign in with Google and prepare listings, but can't put one on sale until the photo and payment link pages are built. Then comes a React front end.
 
 The service is written in Rust with PostgreSQL.
 
@@ -26,6 +26,8 @@ cargo run            # http://127.0.0.1:3000/api/items
 | `PHOTOS_DIR` | `sample/photos` | Folder with the photos |
 | `RATE_LIMIT_PER_MINUTE` | `120` | API and agent requests allowed per IP address |
 | `TEST_SELLER_TOKEN` | empty | Opens the seller tools on your own computer, as one test seller. At least 16 characters, and only while `PUBLIC_URL` is on localhost |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | empty | Let sellers sign in with Google. Set both or neither. `PUBLIC_URL` must then be https, or on localhost |
+| `AI_APPS` | `claude.ai,chatgpt.com` | Hosts of the AI apps that sellers may connect, separated by commas |
 | `TRUSTED_PROXIES` | empty | IP addresses of your own proxies. Set this behind a proxy, or all visitors share one limit |
 
 `cargo test` needs `DATABASE_URL` to point at a server where it may create databases. Each test makes its own.
@@ -79,13 +81,32 @@ Every tool only reads. None can reserve, order or pay. Agents get the same answe
 
 ## Sell from an AI app
 
-Sellers have their own address, `/seller/mcp`, so a buyer's agent never sees a tool that changes anything. Google sign-in is not built yet, so for now it opens only on your own computer:
+Sellers have their own address, `/seller/mcp`, so a buyer's agent never sees a tool that changes anything. It opens once sellers can sign in with Google.
+
+### Set up Google sign-in
+
+1. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), pick or make a project and fill in the app's name and contact address. Choose external users.
+2. Create a client of the type "Web application". Add the redirect address `http://localhost:3000/seller/sign-in/google`, and later the same path on your public address.
+3. Start the service with the client's two values. Keep the secret out of the repository.
+
+```sh
+GOOGLE_CLIENT_ID=... GOOGLE_CLIENT_SECRET=... cargo run
+claude mcp add --transport http good-turn-seller http://localhost:3000/seller/mcp
+```
+
+The AI app then opens a browser, where the seller signs in with Google and allows the app. At `/seller` they see their connected apps and can remove any of them.
+
+Good Turn asks Google only for an account number, never a name or an email address. An app's access lasts an hour at a time and is renewed by the app, until the seller removes it or it goes unused for 90 days. Only apps from the hosts in `AI_APPS` can ask. Browser sessions and the apps' tokens are stored as hashes. The code is in `src/accounts` and `src/web/sign_in.rs`.
+
+To try the tools on your own computer without Google:
 
 ```sh
 TEST_SELLER_TOKEN=any-long-test-word cargo run
 claude mcp add --transport http good-turn-seller http://localhost:3000/seller/mcp \
   --header "Authorization: Bearer any-long-test-word"
 ```
+
+### The tools
 
 | Tool | What it does |
 | --- | --- |
@@ -112,6 +133,8 @@ The service checks these rules itself, whatever the AI app was told:
 The photo page and the payment link page are not built yet, so a draft can't go on sale outside the tests.
 
 Buyers find a store's items once Good Turn has checked it. Until staff pages exist, that is a command: `cargo run -- store <short name> live`, or `paused`, or `closed`.
+
+If a seller marks an item as sold by mistake, `cargo run -- undo-sale <item id>` makes it a draft again.
 
 The rules are in `src/selling`, and `src/seller_mcp.rs` is the tools.
 

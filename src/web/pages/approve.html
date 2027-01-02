@@ -1,0 +1,25 @@
+{% extends "layout.html" %}
+{% block title %}Let {{ app }} manage your store?{% endblock %}
+{% block main %}
+<h1>Let {{ app }} manage your store?</h1>
+<p><strong>{{ app }}</strong> (from {{ host }}) wants to work on your Good Turn store for you.</p>
+<p>It will be able to:</p>
+<ul>
+<li>see your store, your items and their payment links</li>
+<li>add and change items, put them on sale and take them down</li>
+<li>mark items as sold when you say that you have been paid</li>
+</ul>
+<p>It can't take payments or see your Google account. You can remove its access at any time.</p>
+{% if local %}
+<p class="warning">This sends you to a program on <strong>this computer</strong> ({{ target }}). Allow it only if you have just started connecting {{ app }} yourself.</p>
+{% else %}
+<p>Next, you go to <strong>{{ target }}</strong>.</p>
+{% endif %}
+<form method="post" action="/oauth/authorize">
+<input type="hidden" name="form_key" value="{{ form_key }}">
+{% for name, value in fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">
+{% endfor %}
+<button name="answer" value="allow">Allow</button>
+<button name="answer" value="cancel" class="plain">Cancel</button>
+</form>
+{% endblock %}
