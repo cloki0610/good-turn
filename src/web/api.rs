@@ -3,15 +3,17 @@
 use axum::{
     Json,
     extract::{Path, RawQuery, State},
-    http::StatusCode,
+    http::{StatusCode, Uri, header},
     response::{IntoResponse, Response},
 };
 use chrono::Utc;
 use serde_json::json;
+use sqlx::PgPool;
 
 use super::Shared;
 use crate::{
     catalog::{self, Problem, SearchError, SearchParams},
+    selling,
     view::{ItemView, SearchView},
 };
 
@@ -44,6 +46,15 @@ pub async fn item(State(app): State<Shared>, Path(id): Path<String>) -> Response
             "There is no item with that id.",
         ),
         Err(error) => failed(&error),
+    }
+}
+
+/// A photo that a seller uploaded.
+pub async fn photo(State(pool): State<PgPool>, uri: Uri) -> Response {
+    match selling::photo(&pool, uri.path().trim_start_matches('/')).await {
+        Ok(Some(photo)) => ([(header::CONTENT_TYPE, "image/jpeg")], photo).into_response(),
+        Ok(None) => not_found().await,
+        Err(cause) => failed(&cause),
     }
 }
 

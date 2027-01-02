@@ -4,195 +4,47 @@
 //! may manage their store, and give the app its own tokens (OAuth 2.1, as the
 //! Model Context Protocol asks). Google's tokens are never kept or passed on.
 
-use std::{sync::Arc, time::Duration};
-
 use axum::{
     Form, Json, Router,
     extract::{OriginalUri, Path, Query, State},
-    http::{HeaderMap, HeaderValue, StatusCode, header},
-    response::{Html, IntoResponse, Redirect, Response},
+    http::{HeaderMap, StatusCode, header},
+    response::{IntoResponse, Redirect, Response},
     routing::{get, post},
 };
-use minijinja::{Environment, context};
+use minijinja::context;
 use serde::Deserialize;
 use serde_json::json;
-use sqlx::PgPool;
 use url::Url;
 
+use super::door::{Door, Failure, Reply, SESSION_COOKIE, STATE_COOKIE, Shared};
 use crate::{
     accounts::{
-        self, Approval, SignIn, Tokens,
-        apps::{App, Apps, is_loopback},
-        google::Google,
+        self, Approval, Tokens,
+        apps::{App, is_loopback},
     },
-    config::Config,
-    selling::{self, Seller},
+    selling,
 };
 
-struct Door {
-    pool: PgPool,
-    google: Google,
-    public_url: String,
-    http: reqwest::Client,
-    apps: Apps,
-    pages: Environment<'static>,
-}
-
-type Shared = Arc<Door>;
-type Reply = Result<Response, Failure>;
-
-const STATE_COOKIE: &str = "gt_sign_in";
-const SESSION_COOKIE: &str = "gt_session";
-
-pub fn routes(pool: PgPool, config: &Config, google: Google) -> Router {
-    let http = reqwest::Client::builder()
-        .redirect(reqwest::redirect::Policy::none())
-        .timeout(Duration::from_secs(5))
-        .user_agent("good-turn")
-        .build()
-        .expect("the settings are fixed");
-    let mut pages = Environment::new();
-    for (name, source) in [
-        ("layout.html", include_str!("pages/layout.html")),
-        ("approve.html", include_str!("pages/approve.html")),
-        ("seller.html", include_str!("pages/seller.html")),
-        ("message.html", include_str!("pages/message.html")),
-    ] {
-        pages
-            .add_template(name, source)
-            .expect("the pages are part of the program");
-    }
-    let local = !config.public_url.starts_with("https://");
-    let door = Arc::new(Door {
-        pool,
-        google,
-        public_url: config.public_url.clone(),
-        http,
-        apps: Apps::new(config.ai_apps.clone(), local),
-        pages,
-    });
-    Router::new()
-        .route("/.well-known/oauth-protected-resource", get(resource))
-        .route("/.well-known/oauth-protected-resource/seller/mcp", get(resource))
-        .route("/.well-known/oauth-authorization-server", get(server))
-        .route("/oauth/authorize", get(ask).post(answer))
-        .route("/oauth/token", post(token))
-        .route("/seller", get(seller_page))
-        .route("/seller/pages.css", get(style))
-        .route("/seller/sign-in/google", get(back_from_google))
+pub fn routes(door: Shared) -> Router {
+    let pages = Router::new()
         .route("/seller/sign-out", post(sign_out))
-        .route("/seller/apps/{id}/remove", post(remove_app))
-        .with_state(door)
-}
-
-enum Failure {
-    Database(sqlx::Error),
-    /// Shown to the person, because there is nowhere safe to send them.
-    Page(Response),
-}
-
-impl From<sqlx::Error> for Failure {
-    fn from(error: sqlx::Error) -> Self {
-        Self::Database(error)
-    }
-}
-
-impl IntoResponse for Failure {
-    fn into_response(self) -> Response {
-        match self {
-            Self::Database(cause) => super::api::failed(&cause),
-            Self::Page(page) => page,
-        }
-    }
+        .route("/seller/apps/{id}/remove", post(remove_app));
+    let ways_in = if door.google.is_some() {
+        Router::new()
+            .route("/.well-known/oauth-protected-resource", get(resource))
+            .route("/.well-known/oauth-protected-resource/seller/mcp", get(resource))
+            .route("/.well-known/oauth-authorization-server", get(server))
+            .route("/oauth/authorize", get(ask).post(answer))
+            .route("/oauth/token", post(token))
+            .route("/seller/sign-in/google", get(back_from_google))
+    } else {
+        Router::new().route("/seller/sign-in/test", post(test_sign_in))
+    };
+    pages.merge(ways_in).with_state(door)
 }
 
 impl Door {
-    fn page(&self, status: StatusCode, name: &str, values: minijinja::Value) -> Response {
-        let html = self
-            .pages
-            .get_template(name)
-            .and_then(|page| page.render(values))
-            .expect("the pages are part of the program");
-        let policy = "default-src 'none'; style-src 'self'; frame-ancestors 'none'; base-uri 'none'";
-        let headers = [
-            (header::CONTENT_SECURITY_POLICY, policy),
-            (header::CACHE_CONTROL, "no-store"),
-            (header::REFERRER_POLICY, "no-referrer"),
-        ];
-        (status, headers, Html(html)).into_response()
-    }
-
-    fn message(&self, status: StatusCode, heading: &str, text: &str) -> Response {
-        self.page(status, "message.html", context! { heading, text })
-    }
-
-    /// Cookies are locked to HTTPS and to this host, except on the seller's own computer.
-    fn cookie(&self, name: &str, value: &str, seconds: i32) -> HeaderValue {
-        let secure = self.public_url.starts_with("https://");
-        let (prefix, flag) = if secure { ("__Host-", "; Secure") } else { ("", "") };
-        // Lax, because Google sends the seller back to us from another site.
-        format!("{prefix}{name}={value}; Path=/; Max-Age={seconds}; HttpOnly; SameSite=Lax{flag}")
-            .parse()
-            .expect("our own secrets are plain text")
-    }
-
-    fn read_cookie<'h>(&self, headers: &'h HeaderMap, name: &str) -> Option<&'h str> {
-        let secure = self.public_url.starts_with("https://");
-        let prefix = if secure { "__Host-" } else { "" };
-        headers
-            .get_all(header::COOKIE)
-            .iter()
-            .filter_map(|value| value.to_str().ok())
-            .flat_map(|value| value.split("; "))
-            .filter_map(|pair| pair.split_once('='))
-            .find(|(key, _)| key.strip_prefix(prefix) == Some(name))
-            .map(|(_, value)| value)
-    }
-
-    async fn visitor(&self, headers: &HeaderMap) -> Result<Option<Visitor>, sqlx::Error> {
-        let Some(token) = self.read_cookie(headers, SESSION_COOKIE) else {
-            return Ok(None);
-        };
-        let seller = accounts::session(&self.pool, token).await?;
-        Ok(seller.map(|seller| Visitor {
-            seller,
-            // Only a page we made for this browser can know it, so other sites can't send our forms.
-            form_key: accounts::challenge(&format!("form:{token}")),
-        }))
-    }
-
-    /// The seller who sent a form from one of our pages.
-    async fn sender(&self, headers: &HeaderMap, form_key: &str) -> Result<Seller, Failure> {
-        match self.visitor(headers).await? {
-            Some(visitor) if visitor.form_key == form_key => Ok(visitor.seller),
-            _ => Err(Failure::Page(self.message(
-                StatusCode::FORBIDDEN,
-                "Start again",
-                "You were signed out, or this page is too old. Go back to where you started and try again.",
-            ))),
-        }
-    }
-
-    fn callback(&self) -> String {
-        format!("{}/seller/sign-in/google", self.public_url)
-    }
-
-    /// Sends someone to Google, and remembers which page of ours they wanted.
-    async fn to_google(&self, return_to: &str) -> Reply {
-        let state = accounts::secret();
-        let sign_in = SignIn {
-            nonce: accounts::secret(),
-            verifier: accounts::secret(),
-            return_to: return_to.to_owned(),
-        };
-        accounts::remember_sign_in(&self.pool, &state, &sign_in).await?;
-        let url = self.google.sign_in_url(&self.callback(), &state, &sign_in);
-        // Ties the sign-in to this browser, so nobody can finish theirs in someone else's.
-        let cookie = self.cookie(STATE_COOKIE, &state, accounts::SIGN_IN_MINUTES * 60);
-        Ok(([(header::SET_COOKIE, cookie)], Redirect::to(&url)).into_response())
-    }
-
-    fn resource(&self) -> String {
+    pub fn resource(&self) -> String {
         format!("{}/seller/mcp", self.public_url)
     }
 
@@ -248,11 +100,6 @@ impl Door {
     }
 }
 
-struct Visitor {
-    seller: Seller,
-    form_key: String,
-}
-
 async fn resource(State(door): State<Shared>) -> Json<serde_json::Value> {
     Json(json!({
         "resource": door.resource(),
@@ -302,7 +149,7 @@ async fn ask(
     let app = door.check(&request).await?;
     let Some(visitor) = door.visitor(&headers).await? else {
         let here = uri.path_and_query().map_or("/seller", |p| p.as_str());
-        return door.to_google(here).await;
+        return door.sign_in(here).await;
     };
     let target = Url::parse(&request.redirect_uri).expect("the address was checked");
     let host = Url::parse(&app.client_id).expect("the address was checked");
@@ -422,7 +269,9 @@ async fn back_from_google(
             "The sign-in was cancelled or took too long. Go back to where you started and try again.",
         ));
     };
-    let google = &door.google;
+    let Some(google) = &door.google else {
+        return door.sign_in("/seller").await;
+    };
     let subject = match google
         .who(&door.http, &door.callback(), &reply.code, &sign_in)
         .await
@@ -438,31 +287,28 @@ async fn back_from_google(
         }
     };
     let seller = selling::sign_in(&door.pool, "google", &subject).await?;
-    let session = accounts::open_session(&door.pool, seller).await?;
-    let mut response = Redirect::to(&sign_in.return_to).into_response();
-    for cookie in [
-        door.cookie(SESSION_COOKIE, &session, accounts::SESSION_HOURS * 3600),
-        door.cookie(STATE_COOKIE, "", 0),
-    ] {
-        response.headers_mut().append(header::SET_COOKIE, cookie);
-    }
-    Ok(response)
+    door.welcome(seller, &sign_in.return_to).await
 }
 
-async fn seller_page(State(door): State<Shared>, headers: HeaderMap) -> Reply {
-    let Some(visitor) = door.visitor(&headers).await? else {
-        return door.to_google("/seller").await;
-    };
-    let apps: Vec<_> = accounts::connected_apps(&door.pool, visitor.seller)
-        .await?
-        .into_iter()
-        .map(|app| {
-            let date = app.approved_at.format("%-d %B %Y").to_string();
-            context! { id => app.id, name => app.app_name, date }
-        })
-        .collect();
-    let values = context! { apps, form_key => visitor.form_key, address => door.resource() };
-    Ok(door.page(StatusCode::OK, "seller.html", values))
+#[derive(Deserialize)]
+struct TestSignIn {
+    token: String,
+    return_to: String,
+}
+
+/// For trying the pages on your own computer, without Google. The settings
+/// allow a test token nowhere else.
+async fn test_sign_in(State(door): State<Shared>, Form(form): Form<TestSignIn>) -> Reply {
+    if door.test_token.as_deref() != Some(&form.token) || !form.return_to.starts_with("/seller") {
+        return Ok(door.message_with_way_back(
+            StatusCode::FORBIDDEN,
+            "That is not the test token",
+            "Use the value of TEST_SELLER_TOKEN that you started Good Turn with.",
+            "/seller",
+        ));
+    }
+    let seller = selling::test_seller(&door.pool).await?;
+    door.welcome(seller, &form.return_to).await
 }
 
 #[derive(Deserialize)]
@@ -491,12 +337,4 @@ async fn sign_out(State(door): State<Shared>, headers: HeaderMap, Form(form): Fo
     let cookie = door.cookie(SESSION_COOKIE, "", 0);
     response.headers_mut().insert(header::SET_COOKIE, cookie);
     Ok(response)
-}
-
-async fn style() -> impl IntoResponse {
-    let headers = [
-        (header::CONTENT_TYPE, "text/css; charset=utf-8"),
-        (header::CACHE_CONTROL, "public, max-age=3600"),
-    ];
-    (headers, include_str!("pages/pages.css"))
 }

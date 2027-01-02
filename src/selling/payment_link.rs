@@ -34,6 +34,17 @@ pub fn check(link: &str) -> Result<String, &'static str> {
     Ok(url.into())
 }
 
+/// Who runs the page behind a link that has passed [`check`].
+pub fn provider(link: &str) -> &'static str {
+    if link.starts_with("https://wise.com/") {
+        "Wise"
+    } else if link.starts_with("https://monzo.com/") {
+        "Monzo"
+    } else {
+        "Stripe"
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

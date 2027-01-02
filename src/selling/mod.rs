@@ -73,6 +73,11 @@ pub async fn sign_in(pool: &PgPool, provider: &str, subject: &str) -> Result<Sel
     .map(Seller)
 }
 
+/// The one seller that `TEST_SELLER_TOKEN` stands for.
+pub async fn test_seller(pool: &PgPool) -> Result<Seller, sqlx::Error> {
+    sign_in(pool, "test", "test-seller").await
+}
+
 /// Opens the seller's store, or changes its details.
 pub async fn update_store(
     pool: &PgPool,
@@ -229,11 +234,7 @@ pub async fn draft(pool: &PgPool, seller: Seller, reference: &str, facts: Facts)
 pub async fn update(pool: &PgPool, seller: Seller, id: &str, facts: Facts) -> Result<Listing, Refusal> {
     let mut tx = pool.begin().await?;
     let (_, before) = own_listing(&mut tx, seller, id).await?;
-    match before.status.as_str() {
-        "held" => return because("Someone is paying for this item, so it can't be changed now."),
-        "sold" => return because("This item has sold, so it can't be changed."),
-        _ => {}
-    }
+    still_open(&before)?;
     let mut listing = before.clone();
     let mut problems = listing.apply(facts);
     if listing.status == "available" {
@@ -249,6 +250,68 @@ pub async fn update(pool: &PgPool, seller: Seller, id: &str, facts: Facts) -> Re
     save(&mut tx, seller, "update", Some(&before), &mut listing).await?;
     tx.commit().await?;
     Ok(listing)
+}
+
+/// One of the seller's own items.
+pub async fn get(pool: &PgPool, seller: Seller, id: &str) -> Result<Listing, Refusal> {
+    let mut tx = pool.begin().await?;
+    Ok(own_listing(&mut tx, seller, id).await?.1)
+}
+
+/// Gives an item its photo, in place of any earlier one. The photo has been
+/// through [`crate::photo::resave`]. Only the signed-in pages use this.
+pub async fn set_photo(pool: &PgPool, seller: Seller, id: &str, photo: &[u8]) -> Result<Listing, Refusal> {
+    let mut tx = pool.begin().await?;
+    let (_, before) = own_listing(&mut tx, seller, id).await?;
+    still_open(&before)?;
+    let name: String = sqlx::query_scalar(
+        "INSERT INTO photos (name, item_id, image)
+         VALUES (replace(gen_random_uuid()::text, '-', '') || '.jpg', $1, $2)
+         ON CONFLICT (item_id) DO UPDATE SET name = excluded.name, image = excluded.image
+         RETURNING name",
+    )
+    .bind(before.id)
+    .bind(photo)
+    .fetch_one(&mut *tx)
+    .await?;
+    let mut listing = Listing {
+        photo: Some(name),
+        ..before.clone()
+    };
+    save(&mut tx, seller, "photo", Some(&before), &mut listing).await?;
+    tx.commit().await?;
+    Ok(listing)
+}
+
+/// Records that the owner has checked the payment link themselves. An AI app
+/// has no tool for this: only the signed-in pages use it.
+pub async fn confirm_link(pool: &PgPool, seller: Seller, id: &str, version: i32) -> Result<Listing, Refusal> {
+    let mut tx = pool.begin().await?;
+    let (_, before) = own_listing(&mut tx, seller, id).await?;
+    still_open(&before)?;
+    if before.version != version {
+        return because(
+            "This item has changed since you opened the page. Look at it again, then confirm the link.",
+        );
+    }
+    if before.payment_link.is_none() || before.price_minor.is_none() || before.postage_minor.is_none() {
+        return because("This item needs a price, a postage cost and a payment link first.");
+    }
+    let mut listing = Listing {
+        payment_link_confirmed: true,
+        ..before.clone()
+    };
+    save(&mut tx, seller, "confirm_link", Some(&before), &mut listing).await?;
+    tx.commit().await?;
+    Ok(listing)
+}
+
+/// A photo that a seller uploaded.
+pub async fn photo(pool: &PgPool, name: &str) -> Result<Option<Vec<u8>>, sqlx::Error> {
+    sqlx::query_scalar("SELECT image FROM photos WHERE name = $1")
+        .bind(name)
+        .fetch_optional(pool)
+        .await
 }
 
 /// Puts a finished draft on sale, if it is still the version the seller was shown.
@@ -416,6 +479,14 @@ fn open(store: &Store) -> Result<(), Refusal> {
     }
 }
 
+fn still_open(listing: &Listing) -> Result<(), Refusal> {
+    match listing.status.as_str() {
+        "held" => because("Someone is paying for this item, so it can't be changed now."),
+        "sold" => because("This item has sold, so it can't be changed."),
+        _ => Ok(()),
+    }
+}
+
 /// The seller's store, locked until the change is done, so changes to one store happen in turn.
 async fn own_store(tx: &mut Transaction<'_, Postgres>, seller: Seller) -> Result<Store, Refusal> {
     let Some(store) = find_store(tx, seller).await? else {
@@ -466,7 +537,7 @@ async fn save(
         "UPDATE items SET status = $2, title = $3, description = $4, category = $5, condition = $6,
              price_minor = $7, postage_minor = $8, size = $9, measurements = $10, faults = $11,
              no_known_faults = $12, unknowns = $13, source = $14, payment_link = $15,
-             payment_link_confirmed = $16, version = $17
+             payment_link_confirmed = $16, version = $17, photo = $18
          WHERE id = $1",
     )
     .bind(listing.id)
@@ -486,6 +557,7 @@ async fn save(
     .bind(&listing.payment_link)
     .bind(listing.payment_link_confirmed)
     .bind(listing.version)
+    .bind(&listing.photo)
     .execute(&mut **tx)
     .await;
     if let Err(error) = saved {

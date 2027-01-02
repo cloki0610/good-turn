@@ -176,6 +176,16 @@ impl Listing {
         problems
     }
 
+    /// What the payment link must charge, in pence. `None` until both parts are set.
+    pub fn total_minor(&self) -> Option<i64> {
+        Some(self.price_minor? + self.postage_minor?)
+    }
+
+    /// The name of the service behind the payment link.
+    pub fn provider(&self) -> Option<&'static str> {
+        self.payment_link.as_deref().map(payment_link::provider)
+    }
+
     /// What is still needed before this can go on sale.
     pub fn missing(&self) -> Vec<Problem> {
         let needs = [
@@ -209,7 +219,7 @@ impl Listing {
             (
                 self.photo.is_none(),
                 "photo",
-                "The seller adds a photo on Good Turn's website. That page is not built yet.",
+                "The seller adds a photo on the item's page on Good Turn's website. Give them seller_page.",
             ),
             (
                 self.payment_link.is_none(),
@@ -219,7 +229,7 @@ impl Listing {
             (
                 self.payment_link.is_some() && !self.payment_link_confirmed,
                 "payment_link",
-                "The seller confirms the payment link on Good Turn's website. That page is not built yet.",
+                "The seller confirms the payment link on the item's page on Good Turn's website. Give them seller_page.",
             ),
         ];
         needs

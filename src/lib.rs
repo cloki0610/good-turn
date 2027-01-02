@@ -3,6 +3,7 @@ pub mod catalog;
 pub mod config;
 pub mod db;
 pub mod mcp;
+pub mod photo;
 pub mod seed;
 pub mod seller_mcp;
 pub mod selling;
