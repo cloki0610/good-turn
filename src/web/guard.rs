@@ -44,9 +44,7 @@ impl Guard {
 
     async fn seller(&self, token: &str) -> Result<Option<Seller>, sqlx::Error> {
         if self.test_token.as_deref() == Some(token) {
-            return selling::sign_in(&self.pool, "test", "test-seller")
-                .await
-                .map(Some);
+            return selling::test_seller(&self.pool).await.map(Some);
         }
         accounts::app_seller(&self.pool, token).await
     }

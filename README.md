@@ -2,7 +2,7 @@
 
 **One good turn deserves another.** Good Turn is a search service for second-hand things. It finds items across stores, so that people and their AI agents can compare them. Each store sells its own items and takes its own payments.
 
-> **Status: search is built**, as a JSON API and as tools for AI agents. Sellers will run their stores from their own AI app. They can sign in with Google and prepare listings, but can't put one on sale until the photo and payment link pages are built. Then comes a React front end.
+> **Status: search is built**, as a JSON API and as tools for AI agents. Sellers will run their stores from their own AI app. They can sign in, list items and put them on sale. Buyers can't pay through Good Turn yet. That comes with the React front end.
 
 The service is written in Rust with PostgreSQL.
 
@@ -23,7 +23,7 @@ cargo run            # http://127.0.0.1:3000/api/items
 | `LISTEN` | `127.0.0.1:3000` | Address and port to listen on |
 | `PUBLIC_URL` | `http://localhost:3000` | Where the service is reached. Photo links start with it, and agents can connect only through this host or from the same computer |
 | `ALLOWED_ORIGINS` | empty | Websites that may call the API from a browser, separated by commas |
-| `PHOTOS_DIR` | `sample/photos` | Folder with the photos |
+| `PHOTOS_DIR` | `sample/photos` | Folder with the sample photos. Sellers' photos are in the database |
 | `RATE_LIMIT_PER_MINUTE` | `120` | API and agent requests allowed per IP address |
 | `TEST_SELLER_TOKEN` | empty | Opens the seller tools on your own computer, as one test seller. At least 16 characters, and only while `PUBLIC_URL` is on localhost |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | empty | Let sellers sign in with Google. Set both or neither. `PUBLIC_URL` must then be https, or on localhost |
@@ -130,7 +130,19 @@ The service checks these rules itself, whatever the AI app was told:
 - A new store can have 20 items on sale at once.
 - Every change is recorded in `listing_changes`, with the listing as it was before.
 
-The photo page and the payment link page are not built yet, so a draft can't go on sale outside the tests.
+### The seller's pages
+
+An AI app can't add a photo or confirm a payment link. The seller does both on the item's page, `/seller/items/<id>`, which every tool answer names as `seller_page`. They can check a payment there too. `/seller` lists their items and connected apps.
+
+Photos can be JPEG, PNG or WebP, up to 15 MB and 50 megapixels. Each one is re-saved as a JPEG of at most 1600 pixels a side, without the place, time or camera details. They are kept in the database. Re-saving the largest photo takes about 330 MB of memory for under a second, and at most two are done at once.
+
+With `TEST_SELLER_TOKEN` and no Google settings, the pages ask for that token, so you can try everything on your own computer.
+
+### The selling skill
+
+[`skills/selling-on-good-turn/SKILL.md`](skills/selling-on-good-turn/SKILL.md) tells a seller's AI app how to do all this well. Sellers download it from `/seller`. [`docs/selling.md`](docs/selling.md) is the setup guide for sellers.
+
+### Staff commands
 
 Buyers find a store's items once Good Turn has checked it. Until staff pages exist, that is a command: `cargo run -- store <short name> live`, or `paused`, or `closed`.
 

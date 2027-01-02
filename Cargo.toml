@@ -5,10 +5,10 @@ edition = "2024"
 publish = false
 
 [dependencies]
-axum = "0.8"
+axum = { version = "0.8", features = ["multipart"] }
 base64 = "0.23"
 getrandom = "0.4"
-minijinja = "3"
+minijinja = { version = "3", features = ["serde"] }
 reqwest = { version = "0.13", default-features = false, features = ["form", "json", "rustls", "system-proxy"] }
 sha2 = "0.11"
 rmcp = { version = "3", default-features = false, features = ["macros", "server", "transport-streamable-http-server"] }
@@ -17,12 +17,15 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sqlx = { version = "0.9", features = ["runtime-tokio", "tls-rustls-ring", "postgres", "macros", "migrate", "chrono"] }
 chrono = { version = "0.4", features = ["serde"] }
-tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal"] }
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync"] }
 tower = { version = "0.5", features = ["util"] }
 tower-http = { version = "0.7", features = ["cors", "fs", "set-header", "trace", "timeout"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 url = "2"
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
+moxcms = "0.8"
+zip = { version = "9.10.1", default-features = false }
 
 [profile.release]
 lto = "thin"

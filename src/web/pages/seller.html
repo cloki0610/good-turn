@@ -1,10 +1,29 @@
 {% extends "layout.html" %}
-{% block title %}Your AI apps{% endblock %}
+{% block title %}Your store{% endblock %}
 {% block main %}
-<h1>Your AI apps</h1>
+{% if store %}
+<h1>{{ store.name }}</h1>
+{% if store.status == "draft" %}<p>Good Turn checks every new store first. Buyers can't find your items yet.</p>
+{% elif store.status == "paused" %}<p class="warning">Good Turn has hidden this store for now. Buyers can't find your items.</p>
+{% elif store.status == "closed" %}<p class="warning">Good Turn has removed this store. Nothing in it can be changed.</p>
+{% endif %}
+{% if not lists %}<p>You have no items yet. Ask your AI app to list one.</p>{% endif %}
+{% for list in lists %}
+<h2>{{ list.heading }}</h2>
+<ul class="rows">
+{% for item in list["items"] %}
+<li><a href="/seller/items/{{ item.id }}">{{ item.title }}</a>{% if item.note %}<span>{{ item.note }}</span>{% endif %}</li>
+{% endfor %}
+</ul>
+{% endfor %}
+{% else %}
+<h1>Your store</h1>
+<p>You have no store yet. Connect your AI app, then ask it to open one.</p>
+{% endif %}
+<h2>Your AI apps</h2>
 {% if apps %}
 <p>These apps can manage your store.</p>
-<ul class="apps">
+<ul class="rows">
 {% for app in apps %}
 <li>
 <span><strong>{{ app.name }}</strong><br>Connected on {{ app.date }}</span>
@@ -19,6 +38,7 @@
 <p>No app can manage your store yet. Connect one by adding this address to your AI app:</p>
 <p><code>{{ address }}</code></p>
 {% endif %}
+<p>Your AI app works better with our <a href="/seller/selling-on-good-turn.zip">selling skill</a>, which tells it how to write honest listings and check payments.</p>
 <form method="post" action="/seller/sign-out">
 <input type="hidden" name="form_key" value="{{ form_key }}">
 <button class="plain">Sign out</button>

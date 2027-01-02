@@ -1,0 +1,12 @@
+{% extends "layout.html" %}
+{% block title %}Sign in as the test seller{% endblock %}
+{% block main %}
+<h1>Sign in as the test seller</h1>
+<p>Google sign-in is not set up, so this works only on your own computer.</p>
+<form method="post" action="/seller/sign-in/test">
+<input type="hidden" name="return_to" value="{{ return_to }}">
+<p><label for="token">The value of <code>TEST_SELLER_TOKEN</code></label><br>
+<input id="token" name="token" type="password" autocomplete="off" required></p>
+<button>Sign in</button>
+</form>
+{% endblock %}

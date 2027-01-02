@@ -1,0 +1,70 @@
+{% extends "layout.html" %}
+{% set open = item.status == "draft" or item.status == "available" %}
+{% block title %}{{ item.title }}{% endblock %}
+{% block main %}
+<p><a href="/seller">Your store</a></p>
+<h1>{{ item.title }}</h1>
+{% if item.status == "held" %}
+<section>
+<h2>Check the payment</h2>
+<p>Someone has started to pay <strong>{{ total }}</strong> for this item. Look in your own {{ provider or "payment" }} account. A screenshot or an email is not proof.</p>
+<form method="post" action="/seller/items/{{ id }}/payment">
+<input type="hidden" name="form_key" value="{{ form_key }}">
+<label class="tick"><input type="checkbox" name="seen" value="true" required> I can see {{ total }} in my account, and the payment has succeeded</label>
+<button name="answer" value="paid">Mark as sold</button>
+</form>
+<p>A bank transfer can take up to 24 hours. Put the item back on sale only when you are sure that no money is coming.</p>
+<form method="post" action="/seller/items/{{ id }}/payment">
+<input type="hidden" name="form_key" value="{{ form_key }}">
+<button name="answer" value="not-paid" class="plain">No payment came, put it back on sale</button>
+</form>
+</section>
+{% elif item.status == "sold" %}
+<p>This item has sold.</p>
+{% elif item.status == "available" %}
+<p>This item is on sale.</p>
+{% elif ready %}
+<p class="done">This item is ready. Ask your AI app to show you the listing and put it on sale.</p>
+{% elif needs %}
+<p>Your AI app still needs: {{ needs|join(", ")|replace("_", " ") }}.</p>
+{% endif %}
+
+<section>
+<h2>Photo</h2>
+{% if item.photo %}<img src="/photos/{{ item.photo }}" alt="The photo buyers see for {{ item.title }}">{% endif %}
+{% if open %}
+<p>Show the whole item and its worst fault. Keep faces, addresses and paperwork out of the picture. We remove hidden details, such as where the photo was taken.</p>
+<form method="post" action="/seller/items/{{ id }}/photo" enctype="multipart/form-data">
+<input type="hidden" name="form_key" value="{{ form_key }}">
+<p><label for="photo">{{ "Choose a different photo" if item.photo else "Choose a photo" }}</label> (JPEG, PNG or WebP, up to 15 MB)<br>
+<input id="photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp" required></p>
+<button{% if item.photo %} class="plain"{% endif %}>{{ "Replace the photo" if item.photo else "Add the photo" }}</button>
+</form>
+{% endif %}
+</section>
+
+<section>
+<h2>Payment link</h2>
+{% if not item.payment_link %}
+<p>There is no payment link yet. Your AI app can tell you how to make one.</p>
+{% else %}
+<p>{% if price and postage %}{{ price }} and {{ postage }} postage, <strong>{{ total }}</strong> in total.{% endif %}</p>
+<p><a href="{{ item.payment_link }}" target="_blank" rel="noopener noreferrer">Open the {{ provider }} page in a new tab</a><br><code>{{ item.payment_link }}</code></p>
+{% if item.payment_link_confirmed %}
+<p class="done">You have confirmed this link.</p>
+{% elif open and total %}
+<p>Buyers will pay on that page, so check it yourself. If anything is wrong, don't confirm it. Ask your AI app to replace it.</p>
+<form method="post" action="/seller/items/{{ id }}/payment-link">
+<input type="hidden" name="form_key" value="{{ form_key }}">
+<input type="hidden" name="version" value="{{ item.version }}">
+<label class="tick"><input type="checkbox" name="amount" value="true" required> It asks for exactly {{ total }}</label>
+<label class="tick"><input type="checkbox" name="mine" value="true" required> It shows my name or my business, and the money comes to me</label>
+<label class="tick"><input type="checkbox" name="once" value="true" required> I made it for this item only, and it takes one payment</label>
+<button>Confirm this link</button>
+</form>
+{% elif open %}
+<p>You can confirm it once the price and postage are set.</p>
+{% endif %}
+{% endif %}
+</section>
+{% endblock %}

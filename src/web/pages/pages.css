@@ -6,10 +6,21 @@ main { background: #fff; border-radius: 12px; padding: 1.5rem; box-sizing: borde
 h1 { font-size: 1.5rem; line-height: 1.25; margin: 0 0 1rem; }
 code { overflow-wrap: anywhere; }
 .warning { border-left: 4px solid #ffd23f; padding-left: .8rem; }
-button { font: inherit; font-weight: 600; min-height: 44px; padding: 0 1.2rem; border-radius: 8px; cursor: pointer;
+button { font: inherit; font-weight: 600; min-height: 44px; padding: .4rem 1.2rem; border-radius: 8px; cursor: pointer;
   border: 2px solid #1f3fd6; background: #1f3fd6; color: #fff; }
 button.plain { background: #fff; color: #1f3fd6; }
 button:focus-visible { outline: 3px solid #14182b; outline-offset: 2px; }
-.apps { list-style: none; padding: 0; }
-.apps li { display: flex; flex-wrap: wrap; gap: .75rem; justify-content: space-between; align-items: center;
+.rows { list-style: none; padding: 0; }
+.rows li { display: flex; flex-wrap: wrap; gap: .75rem; justify-content: space-between; align-items: center;
   padding: .9rem 0; border-top: 1px solid #d5dced; }
+.rows a { overflow-wrap: anywhere; }
+h2 { font-size: 1.2rem; margin: 1.75rem 0 .5rem; }
+a { color: #1f3fd6; }
+a:focus-visible, input:focus-visible { outline: 3px solid #14182b; outline-offset: 2px; }
+img { display: block; max-width: 100%; max-height: 24rem; border-radius: 8px; }
+input { font: inherit; max-width: 100%; }
+input[type=password] { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 .7rem; border: 1px solid #6b7390; border-radius: 8px; }
+.tick { display: flex; gap: .7rem; align-items: flex-start; padding: .5rem 0; }
+.tick input { flex: none; width: 1.4rem; height: 1.4rem; margin: .1rem 0 0; }
+.tick + button { margin-top: .5rem; }
+.done { border-left: 4px solid #1d8a4e; padding-left: .8rem; }

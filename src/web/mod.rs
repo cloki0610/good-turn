@@ -1,9 +1,11 @@
 //! Everything served over HTTP: the JSON API, the agent tools and the photos.
 
 mod api;
+mod door;
 mod guard;
 mod limit;
 mod sign_in;
+mod store;
 
 use std::{sync::Arc, time::Duration};
 
@@ -36,7 +38,9 @@ pub fn app(pool: PgPool, config: Config) -> Router {
     ));
     let photos = ServiceBuilder::new()
         .layer(header(header::CACHE_CONTROL, "public, max-age=3600"))
-        .service(ServeDir::new(&config.photos_dir));
+        .layer(time_limit(10))
+        // The sample photos are files. Sellers' photos are in the database.
+        .service(ServeDir::new(&config.photos_dir).fallback(get(api::photo).with_state(pool.clone())));
     // Outside the rate limit, so a front end can also read the error when it is over the limit.
     let cors = CorsLayer::new()
         .allow_origin(config.allowed_origins.clone())
@@ -46,14 +50,18 @@ pub fn app(pool: PgPool, config: Config) -> Router {
     let tools = mcp::service(pool.clone(), &config);
     // Without a way to sign in, the seller tools have no address at all.
     let mut selling = Router::new();
+    // A large photo on a slow phone takes longer than anything else here.
+    let mut uploads = Router::new();
     if config.google.is_some() || config.test_seller_token.is_some() {
         let guard = guard::Guard::new(pool.clone(), &config);
         selling = selling
             .route_service("/seller/mcp", seller_mcp::service(pool.clone(), &config))
             .layer(middleware::from_fn_with_state(guard, guard::require));
-    }
-    if let Some(google) = config.google.clone() {
-        selling = selling.merge(sign_in::routes(pool.clone(), &config, google));
+        let door = door::door(pool.clone(), &config);
+        selling = selling
+            .merge(sign_in::routes(door.clone()))
+            .merge(store::routes(door.clone()));
+        uploads = store::uploads(door).layer(time_limit(60));
     }
     let state = Arc::new(App { pool, config });
 
@@ -63,6 +71,8 @@ pub fn app(pool: PgPool, config: Config) -> Router {
         .route_service("/mcp", tools)
         .with_state(state)
         .merge(selling)
+        .layer(time_limit(10))
+        .merge(uploads)
         .method_not_allowed_fallback(api::wrong_method)
         .fallback(api::not_found)
         .layer(middleware::from_fn_with_state(limiter, limit::enforce))
@@ -79,9 +89,12 @@ pub fn app(pool: PgPool, config: Config) -> Router {
                     HeaderValue::from_static("default-src 'none'; frame-ancestors 'none'"),
                 ))
                 .layer(header(header::X_CONTENT_TYPE_OPTIONS, "nosniff"))
-                .layer(cors)
-                .layer(TimeoutLayer::with_status_code(StatusCode::SERVICE_UNAVAILABLE, Duration::from_secs(10))),
+                .layer(cors),
         )
+}
+
+fn time_limit(seconds: u64) -> TimeoutLayer {
+    TimeoutLayer::with_status_code(StatusCode::SERVICE_UNAVAILABLE, Duration::from_secs(seconds))
 }
 
 fn header(name: HeaderName, value: &'static str) -> SetResponseHeaderLayer<HeaderValue> {
