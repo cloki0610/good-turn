@@ -2,6 +2,7 @@
 
 mod api;
 mod limit;
+mod seller_sign_in;
 
 use std::{sync::Arc, time::Duration};
 
@@ -18,7 +19,7 @@ use tower_http::{
     trace::TraceLayer,
 };
 
-use crate::{config::Config, mcp};
+use crate::{config::Config, mcp, seller_mcp};
 
 struct App {
     pool: PgPool,
@@ -42,12 +43,23 @@ pub fn app(pool: PgPool, config: Config) -> Router {
         .allow_headers([header::CONTENT_TYPE])
         .expose_headers([header::RETRY_AFTER]);
     let tools = mcp::service(pool.clone(), &config);
+    // Without a way to sign in, the seller tools have no address at all.
+    let seller_tools = match &config.test_seller_token {
+        Some(token) => {
+            let guard = seller_sign_in::Guard::new(pool.clone(), token);
+            Router::new()
+                .route_service("/seller/mcp", seller_mcp::service(pool.clone(), &config))
+                .layer(middleware::from_fn_with_state(guard, seller_sign_in::require))
+        }
+        None => Router::new(),
+    };
     let state = Arc::new(App { pool, config });
 
     Router::new()
         .route("/api/items", get(api::search))
         .route("/api/items/{id}", get(api::item))
         .route_service("/mcp", tools)
+        .merge(seller_tools)
         .method_not_allowed_fallback(api::wrong_method)
         .fallback(api::not_found)
         .layer(middleware::from_fn_with_state(limiter, limit::enforce))

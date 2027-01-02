@@ -1,6 +1,6 @@
 use std::{env, error::Error, net::SocketAddr};
 
-use good_turn::{config::Config, db, seed, web};
+use good_turn::{config::Config, db, seed, selling, web};
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
@@ -33,7 +33,18 @@ async fn main() -> Result<(), Box<dyn Error>> {
                 })
                 .await?;
         }
-        Some(other) => return Err(format!("Unknown command {other}. Use serve or seed.").into()),
+        Some("store") => {
+            let (slug, status) = (env::args().nth(2), env::args().nth(3));
+            let (Some(slug), Some(status @ ("live" | "paused" | "closed"))) = (slug, status.as_deref())
+            else {
+                return Err("Use: store <short name> live, paused or closed".into());
+            };
+            if !selling::set_store_status(&pool, &slug, status).await? {
+                return Err(format!("There is no store called {slug}.").into());
+            }
+            println!("{slug} is now {status}.");
+        }
+        Some(other) => return Err(format!("Unknown command {other}. Use serve, seed or store.").into()),
     }
     Ok(())
 }

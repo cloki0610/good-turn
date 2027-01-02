@@ -14,6 +14,9 @@ pub struct Config {
     pub rate_limit_per_minute: u32,
     /// Proxies whose `X-Forwarded-For` we believe. Empty means nobody's.
     pub trusted_proxies: Vec<IpAddr>,
+    /// Opens the seller tools to whoever sends this, as one test seller. For trying them out on
+    /// your own computer, until sellers can sign in.
+    pub test_seller_token: Option<String>,
 }
 
 impl Default for Config {
@@ -24,6 +27,7 @@ impl Default for Config {
             allowed_origins: Vec::new(),
             rate_limit_per_minute: 120,
             trusted_proxies: Vec::new(),
+            test_seller_token: None,
         }
     }
 }
@@ -58,8 +62,24 @@ impl Config {
                 })
                 .collect::<Result<_, _>>()?;
         }
+        if let Ok(token) = env::var("TEST_SELLER_TOKEN") {
+            config.test_seller_token = Some(test_token(token, &config.public_url)?);
+        }
         Ok(config)
     }
+}
+
+/// A shared token is no way to protect real stores, so a public service refuses to start with one.
+fn test_token(token: String, public_url: &str) -> Result<String, String> {
+    let url = Url::parse(public_url).ok();
+    let host = url.as_ref().and_then(Url::host_str);
+    if !matches!(host, Some("localhost" | "127.0.0.1" | "[::1]")) {
+        return Err("TEST_SELLER_TOKEN is only for a PUBLIC_URL on localhost".into());
+    }
+    if token.len() < 16 {
+        return Err("TEST_SELLER_TOKEN must have at least 16 characters".into());
+    }
+    Ok(token)
 }
 
 /// Browsers send an origin as scheme, host and port only, so anything else would never match.
@@ -81,6 +101,15 @@ fn origins(list: &str) -> Result<Vec<HeaderValue>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_test_token_never_opens_a_public_service() {
+        let token = || "a-long-test-token".to_owned();
+        assert!(test_token(token(), "http://localhost:3000").is_ok());
+        assert!(test_token(token(), "https://good-turn.test").is_err());
+        assert!(test_token(token(), "http://localhost.evil.test").is_err());
+        assert!(test_token("short".into(), "http://localhost:3000").is_err());
+    }
 
     #[test]
     fn origins_are_exact() {

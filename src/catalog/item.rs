@@ -57,13 +57,17 @@ pub struct Item {
     pub size: Option<String>,
     pub measurements: Option<String>,
     pub faults: Vec<String>,
+    /// The seller says there are none. An empty list alone only means none are recorded.
+    pub no_known_faults: bool,
     pub unknowns: Vec<String>,
+    pub source: Option<String>,
     pub photo: Option<String>,
 }
 
 pub(super) const COLUMNS: &str = "i.public_id, i.store_slug, s.name AS store_name, \
     i.category AS category_slug, c.name AS category_name, i.status, i.title, i.description, \
-    i.price_minor, i.postage_minor, i.condition, i.size, i.measurements, i.faults, i.unknowns, i.photo";
+    i.price_minor, i.postage_minor, i.condition, i.size, i.measurements, i.faults, i.no_known_faults, \
+    i.unknowns, i.source, i.photo";
 
 pub(super) const TABLES: &str = " FROM items i \
     JOIN stores s ON s.slug = i.store_slug \
@@ -80,7 +84,10 @@ impl Item {
         for text in [&mut self.title, &mut self.description, &mut self.store_name] {
             *text = clean(text);
         }
-        for text in [&mut self.size, &mut self.measurements].into_iter().flatten() {
+        for text in [&mut self.size, &mut self.measurements, &mut self.source]
+            .into_iter()
+            .flatten()
+        {
             *text = clean(text);
         }
         for text in self.faults.iter_mut().chain(&mut self.unknowns) {
@@ -124,7 +131,7 @@ pub async fn get_many(pool: &PgPool, public_ids: &[String]) -> Result<Vec<Item>,
 }
 
 /// Removes control characters and the invisible ones that can hide or reorder text.
-fn clean(text: &str) -> String {
+pub fn clean(text: &str) -> String {
     text.chars()
         .filter(|&c| c == '\n' || !(c.is_control() || is_invisible(c)))
         .collect()

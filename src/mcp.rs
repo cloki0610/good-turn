@@ -39,8 +39,9 @@ lookup_catalog to compare several, and get_product for everything about one.
 
 When you report to the person:
 - Give the price, the postage and the faults of each item you suggest. Prices are in pounds.
-- If postage, total or condition is null, say that it is not known. Null postage does not mean free, \
-and an empty faults list means that none are recorded, not that there are none.
+- If postage, total or condition is null, say that it is not known. Null postage does not mean free.
+- Say that an item has no known faults only when no_known_faults is true. Otherwise an empty faults list \
+means that nobody has said.
 - Say when \"match\" is \"similar\": nothing had all the words, and these are only the closest items.
 - Do not add facts that are not in the result.
 
@@ -259,19 +260,23 @@ impl ServerHandler for Tools {
 }
 
 /// A mistake the agent can put right, so it gets words and not a protocol error.
-fn refused(message: String) -> CallToolResult {
+pub(crate) fn refused(message: String) -> CallToolResult {
     CallToolResult::error(vec![ContentBlock::text(message)])
 }
 
 fn invalid(problems: &[Problem]) -> CallToolResult {
+    problem_list("Some search values need fixing.", problems)
+}
+
+pub(crate) fn problem_list(opening: &str, problems: &[Problem]) -> CallToolResult {
     let lines: Vec<_> = problems
         .iter()
         .map(|p| format!("{}: {}", p.field, p.message))
         .collect();
-    refused(format!("Some search values need fixing.\n{}", lines.join("\n")))
+    refused(format!("{opening}\n{}", lines.join("\n")))
 }
 
-fn failed(cause: &sqlx::Error) -> CallToolResult {
+pub(crate) fn failed(cause: &sqlx::Error) -> CallToolResult {
     tracing::error!(%cause, "database error");
     refused("Something went wrong on our side. Try again shortly.".into())
 }
@@ -279,6 +284,11 @@ fn failed(cause: &sqlx::Error) -> CallToolResult {
 /// The tools as an HTTP service. Each request stands alone, so any copy of the program can answer it.
 pub fn service(pool: PgPool, config: &Config) -> StreamableHttpService<Tools, NeverSessionManager> {
     let tools = Tools::new(pool, config.public_url.clone());
+    StreamableHttpService::new(move || Ok(tools.clone()), Default::default(), http_rules(config))
+}
+
+/// What every tool address accepts: our own hosts, listed websites and small requests.
+pub(crate) fn http_rules(config: &Config) -> StreamableHttpServerConfig {
     let public_host = Url::parse(&config.public_url)
         .ok()
         .and_then(|u| u.host_str().map(str::to_owned));
@@ -296,12 +306,11 @@ pub fn service(pool: PgPool, config: &Config) -> StreamableHttpService<Tools, Ne
             url.port_or_known_default()?
         ))
     });
-    let http = StreamableHttpServerConfig::default()
+    StreamableHttpServerConfig::default()
         .with_legacy_session_mode(false)
         .with_json_response(true)
         .with_allowed_hosts(hosts)
         .with_allowed_origins(origins)
         .enforce_origin_validation()
-        .with_max_request_body_bytes(MAX_REQUEST_BYTES);
-    StreamableHttpService::new(move || Ok(tools.clone()), Default::default(), http)
+        .with_max_request_body_bytes(MAX_REQUEST_BYTES)
 }
