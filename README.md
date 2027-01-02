@@ -96,7 +96,7 @@ claude mcp add --transport http good-turn-seller http://localhost:3000/seller/mc
 
 The AI app then opens a browser, where the seller signs in with Google and allows the app. At `/seller` they see their connected apps and can remove any of them.
 
-Good Turn asks Google only for an account number, never a name or an email address. An app's access lasts an hour at a time and is renewed by the app, until the seller removes it or it goes unused for 90 days. Only apps from the hosts in `AI_APPS` can ask. Sign-in secrets are stored as hashes. The code is in `src/accounts` and `src/web/sign_in.rs`.
+Good Turn asks Google only for an account number, never a name or an email address. An app's access lasts an hour at a time and is renewed by the app, until the seller removes it or it goes unused for 90 days. Only apps from the hosts in `AI_APPS` can ask. Browser sessions and the apps' tokens are stored as hashes. The code is in `src/accounts` and `src/web/sign_in.rs`.
 
 To try the tools on your own computer without Google:
 
