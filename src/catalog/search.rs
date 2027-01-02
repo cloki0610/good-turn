@@ -3,6 +3,7 @@ use std::{
     fmt,
 };
 
+use schemars::JsonSchema;
 use serde::Serialize;
 use sqlx::{FromRow, PgPool, Postgres, QueryBuilder};
 
@@ -12,7 +13,7 @@ use super::{
 };
 
 /// How the items relate to the search words.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Match {
     /// There were no search words.
@@ -24,14 +25,14 @@ pub enum Match {
 }
 
 /// One value of a filter, and how many items choosing it would show.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Facet {
     pub value: String,
     pub label: String,
     pub count: i64,
 }
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, Serialize, JsonSchema)]
 pub struct Facets {
     pub categories: Vec<Facet>,
     pub conditions: Vec<Facet>,
@@ -452,4 +453,11 @@ fn push_price(query: &mut Query, params: &SearchParams) {
     query.push_bind(params.min_price.unwrap_or(0));
     query.push(" AND ");
     query.push_bind(params.max_price.unwrap_or(i64::MAX));
+    if let Some(total) = params.max_total {
+        // With no postage set the total is unknown, so the item is left out.
+        query
+            .push(" AND coalesce(i.price_minor + i.postage_minor <= ")
+            .push_bind(total)
+            .push(", false)");
+    }
 }

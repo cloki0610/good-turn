@@ -252,3 +252,16 @@ async fn awkward_words_are_only_ever_words(pool: PgPool) {
     }
     assert_eq!(find(&pool, "").await.total, 15);
 }
+
+#[sqlx::test]
+async fn a_total_limit_counts_postage_and_skips_unknown_postage(pool: PgPool) {
+    seed::sample_stock(&pool).await.unwrap();
+    // Trainers at 60.00 cost 64.50 with postage.
+    assert_eq!(find(&pool, "q=nike&max_price=60").await.total, 2);
+    assert_eq!(find(&pool, "q=nike&max_total=64.49").await.total, 0);
+    assert_eq!(find(&pool, "q=nike&max_total=64.50").await.total, 2);
+    // The necklace costs 8.50, and nobody has said what postage adds.
+    assert_eq!(find(&pool, "q=necklace&max_price=10").await.total, 1);
+    let results = find(&pool, "q=necklace&max_total=1000").await;
+    assert_eq!((results.matched, results.total), (Match::AllWords, 0));
+}

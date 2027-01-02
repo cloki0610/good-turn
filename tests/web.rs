@@ -54,11 +54,17 @@ async fn the_api_keeps_seller_text_apart_and_ids_private(pool: PgPool) {
     let (status, found) = json(&app, "/api/items?q=earphones").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
-        (found["match"].as_str(), found["total"].as_i64()),
+        (
+            found["match"].as_str(),
+            found["pagination"]["total_items"].as_i64()
+        ),
         (Some("all_words"), Some(1))
     );
     let item = &found["items"][0];
-    assert_eq!(item["price"]["text"], "$15.00");
+    assert_eq!(
+        (&item["price"]["text"], &item["price"]["currency"]),
+        (&"£15.00".into(), &"GBP".into())
+    );
     assert_eq!(item["condition"], Value::Null);
     assert_eq!(item["availability"]["status"], "available");
     assert_eq!(
@@ -202,4 +208,61 @@ async fn one_address_cannot_use_up_the_service(pool: PgPool) {
     assert_eq!(get_from(&app, "/api/items", "192.0.2.2").await.0, StatusCode::OK);
     // Photos do not count.
     assert_eq!(get(&app, "/photos/rs3921864.jpg").await.0, StatusCode::OK);
+}
+
+#[sqlx::test]
+async fn postage_is_shown_and_never_guessed(pool: PgPool) {
+    let app = shop(&pool).await;
+    let (_, found) = json(&app, "/api/items?q=earphones").await;
+    let item = &found["items"][0];
+    assert_eq!(
+        (&item["postage"]["text"], &item["total"]["text"]),
+        (&"£3.00".into(), &"£18.00".into())
+    );
+
+    // Not set is null, which is not the same as free.
+    let (_, found) = json(&app, "/api/items?q=sofa").await;
+    let sofa = &found["items"][0];
+    assert!(sofa.as_object().unwrap().contains_key("postage"));
+    assert_eq!((&sofa["postage"], &sofa["total"]), (&Value::Null, &Value::Null));
+    let (_, found) = json(&app, "/api/items?q=swabs").await;
+    assert_eq!(found["items"][0]["postage"]["amount_minor"], 0);
+}
+
+#[sqlx::test]
+async fn pages_can_be_followed_to_the_end(pool: PgPool) {
+    let app = shop(&pool).await;
+    let (mut next, mut seen) = (Some(1), Vec::new());
+    while let Some(page) = next {
+        let (_, found) = json(&app, &format!("/api/items?per_page=4&page={page}")).await;
+        let paging = &found["pagination"];
+        assert_eq!(
+            (&paging["total_items"], &paging["total_pages"]),
+            (&15.into(), &4.into())
+        );
+        assert_eq!(paging["previous_page"].as_u64(), (page > 1).then(|| page - 1));
+        seen.extend(
+            found["items"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|i| i["id"].to_string()),
+        );
+        next = paging["next_page"].as_u64();
+    }
+    seen.sort();
+    seen.dedup();
+    assert_eq!(seen.len(), 15);
+
+    // Past the end leads back to the last page, and an empty search leads nowhere.
+    let (_, found) = json(&app, "/api/items?per_page=4&page=9").await;
+    assert_eq!(
+        (
+            &found["pagination"]["next_page"],
+            &found["pagination"]["previous_page"]
+        ),
+        (&Value::Null, &4.into())
+    );
+    let (_, found) = json(&app, "/api/items?q=zzzzqqqq&page=2").await;
+    assert_eq!(found["pagination"]["previous_page"], Value::Null);
 }
