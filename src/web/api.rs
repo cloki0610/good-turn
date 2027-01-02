@@ -56,7 +56,7 @@ fn invalid(problems: &[Problem]) -> Response {
     (StatusCode::BAD_REQUEST, Json(body)).into_response()
 }
 
-fn failed(cause: &sqlx::Error) -> Response {
+pub fn failed(cause: &sqlx::Error) -> Response {
     tracing::error!(%cause, "database error");
     error(
         StatusCode::INTERNAL_SERVER_ERROR,

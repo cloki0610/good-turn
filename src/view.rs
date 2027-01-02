@@ -24,7 +24,7 @@ pub struct Money {
 }
 
 impl Money {
-    fn new(minor: i64) -> Self {
+    pub(crate) fn new(minor: i64) -> Self {
         Self {
             amount_minor: minor,
             currency: CURRENCY,
@@ -63,10 +63,14 @@ pub struct SellerText {
     pub title: String,
     pub size: Option<String>,
     pub measurements: Option<String>,
-    /// Known faults. An empty list means none are recorded, not that there are none.
+    /// Known faults. An empty list means that none are recorded. See no_known_faults.
     pub faults: Vec<String>,
+    /// True when the seller says there are no known faults. False with no faults listed means nobody has said.
+    pub no_known_faults: bool,
     /// What the seller says they don't know about the item.
     pub unknowns: Vec<String>,
+    /// Where the item came from. Null when the seller has not said.
+    pub source: Option<String>,
     /// Only present when one item is read in full.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
@@ -115,7 +119,9 @@ impl ItemView {
                 size: item.size.clone(),
                 measurements: item.measurements.clone(),
                 faults: item.faults.clone(),
+                no_known_faults: item.no_known_faults,
                 unknowns: item.unknowns.clone(),
+                source: item.source.clone(),
                 description: None,
             },
         }

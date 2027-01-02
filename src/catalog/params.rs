@@ -48,7 +48,7 @@ pub struct Problem {
 }
 
 impl Problem {
-    pub(super) fn new(field: &str, message: impl Into<String>) -> Self {
+    pub fn new(field: &str, message: impl Into<String>) -> Self {
         Self {
             field: field.to_owned(),
             message: message.into(),
@@ -141,9 +141,9 @@ impl SearchParams {
                         format!("Use one of: {codes}, {NOT_GRADED}."),
                     ));
                 }
-                "min_price" => read(&mut params.min_price, "min_price", price(value), &mut problems),
-                "max_price" => read(&mut params.max_price, "max_price", price(value), &mut problems),
-                "max_total" => read(&mut params.max_total, "max_total", price(value), &mut problems),
+                "min_price" => read(&mut params.min_price, "min_price", pounds(value), &mut problems),
+                "max_price" => read(&mut params.max_price, "max_price", pounds(value), &mut problems),
+                "max_total" => read(&mut params.max_total, "max_total", pounds(value), &mut problems),
                 "sort" => match Sort::ALL.into_iter().find(|s| s.code() == value) {
                     Some(sort) => params.sort = sort,
                     None => {
@@ -211,7 +211,8 @@ fn read(slot: &mut Option<i64>, field: &str, value: Option<i64>, problems: &mut 
     }
 }
 
-fn price(value: &str) -> Option<i64> {
+/// Reads an amount as people type it, and returns it in pence.
+pub fn pounds(value: &str) -> Option<i64> {
     let (whole, part) = value.split_once('.').unwrap_or((value, ""));
     let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
     if whole.is_empty() || whole.len() > 7 || part.len() > 2 || !digits(whole) || !digits(part) {
@@ -276,7 +277,7 @@ mod tests {
             ("12.05", 1205),
             ("1000000", PRICE_MAX_MINOR),
         ] {
-            assert_eq!(price(text), Some(minor), "{text}");
+            assert_eq!(pounds(text), Some(minor), "{text}");
         }
         for text in [
             "-1",
@@ -290,7 +291,7 @@ mod tests {
             "NaN",
             "１",
         ] {
-            assert_eq!(price(text), None, "{text}");
+            assert_eq!(pounds(text), None, "{text}");
         }
     }
 

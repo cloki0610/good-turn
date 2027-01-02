@@ -5,6 +5,6 @@ mod item;
 mod params;
 mod search;
 
-pub use item::{Condition, Item, LOOKUP_MAX, get, get_many};
-pub use params::{NOT_GRADED, PER_PAGE_DEFAULT, Problem, SearchParams, Sort, decimal};
+pub use item::{Condition, Item, LOOKUP_MAX, clean, get, get_many};
+pub use params::{NOT_GRADED, PER_PAGE_DEFAULT, Problem, SearchParams, Sort, decimal, pounds};
 pub use search::{Facet, Facets, Match, SearchError, SearchResults, search};
